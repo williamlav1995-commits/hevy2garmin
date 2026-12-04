@@ -224,6 +224,8 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   ) {
     return demoRefusal();
   }
+  // The coach route enforces its own dedicated bearer secret; no other path bypasses session auth.
+  if (pathname === "/api/coach-calendar") return NextResponse.next();
   if (!authEnabled()) {
     if (!productionRuntime()) return NextResponse.next();
     if (UNCONFIGURED_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {

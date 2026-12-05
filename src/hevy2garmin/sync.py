@@ -380,7 +380,7 @@ def sync_one_workout(
             )
             return SyncOneResult(status=status)
 
-    grace_minutes = cfg.get("sync", {}).get("grace_period_minutes", 120)
+    grace_minutes = cfg.get("sync", {}).get("grace_period_minutes", 15)
     if respect_grace and _workout_within_grace(workout, grace_minutes):
         end_raw = workout.get("end_time") or workout.get("endTime", "")
         end_dt = _parse_timestamp(end_raw)

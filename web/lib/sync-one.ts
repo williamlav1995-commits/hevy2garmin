@@ -133,6 +133,8 @@ export async function syncOneWorkout(sql: Sql, options: SyncOneOptions = {}) {
   const saved = await loadSyncSettings(sql);
   const { deps, seen, garminClient } = bindSync(sql, options);
   const result = await engineSyncOneWorkout(deps, {
+    // Give the watch time to upload, without holding unattended syncs for two hours.
+    graceMinutes: 15,
     merge: saved.merge,
     hrFusion: saved.hrFusion,
     descriptionEnabled: saved.descriptionEnabled,

@@ -75,6 +75,7 @@ describe("syncOneWorkout (route shim)", () => {
     await syncOneWorkout(SQL);
     expect(h.engine.syncOneWorkout).toHaveBeenCalledTimes(1);
     expect(h.engine.syncOneWorkout.mock.calls[0][1]).not.toHaveProperty("dryRun");
+    expect(h.engine.syncOneWorkout.mock.calls[0][1]).toHaveProperty("graceMinutes", 15);
     await syncOneWorkout(SQL, { dryRun: false, targetHevyId: "hevy-1" });
     expect(h.engine.syncOneWorkout.mock.calls[1][1]).toMatchObject({
       dryRun: false,

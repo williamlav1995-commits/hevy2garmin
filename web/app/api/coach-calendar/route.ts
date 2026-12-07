@@ -52,6 +52,40 @@ function runPayload(name: string, sport: "running" | "cycling", warmup: number, 
   };
 }
 
+/** Structured running: explicit ordered steps avoid ambiguity around the final recovery. */
+function structuredRunPayload(name: string, input: unknown): Obj | null {
+  if (!Array.isArray(input) || input.length < 3 || input.length > 50) return null;
+  const types: Record<string, number> = { warmup: 1, cooldown: 2, interval: 3, recovery: 4 };
+  const steps: Obj[] = [];
+  let total = 0;
+  for (const item of input) {
+    if (!isObj(item) || typeof item.kind !== "string" || !Object.hasOwn(types, item.kind) ||
+      !int(item.seconds, 15, 14400) || !isObj(item.target)) return null;
+    const t = item.target;
+    let target: Obj;
+    if (t.kind === "none") {
+      target = { targetType: { workoutTargetTypeId: 1, workoutTargetTypeKey: "no.target" } };
+    } else if (t.kind === "heart_rate" && int(t.low, 60, 210) && int(t.high, 60, 210) && t.low < t.high) {
+      target = { targetType: { workoutTargetTypeId: 4, workoutTargetTypeKey: "heart.rate.zone" },
+        targetValueOne: t.low, targetValueTwo: t.high };
+    } else if (t.kind === "pace" && int(t.fastSecondsPerKm, 120, 1200) &&
+      int(t.slowSecondsPerKm, 120, 1200) && t.fastSecondsPerKm < t.slowSecondsPerKm) {
+      // Garmin's pace.zone range is expressed in m/s, faster bound first.
+      target = { targetType: { workoutTargetTypeId: 6, workoutTargetTypeKey: "pace.zone" },
+        targetValueOne: 1000 / t.fastSecondsPerKm, targetValueTwo: 1000 / t.slowSecondsPerKm };
+    } else return null;
+    total += item.seconds;
+    steps.push({ type: "ExecutableStepDTO", stepOrder: steps.length + 1,
+      stepType: { stepTypeId: types[item.kind], stepTypeKey: item.kind },
+      endCondition: { conditionTypeId: 2, conditionTypeKey: "time" },
+      endConditionValue: item.seconds, ...target });
+  }
+  if (input[0].kind !== "warmup" || input[input.length - 1].kind !== "cooldown" || total > 14400) return null;
+  const sportType = { sportTypeId: 1, sportTypeKey: "running" };
+  return { workoutName: name, description: marker + " | structured run v2", sportType,
+    estimatedDurationInSecs: total, workoutSegments: [{ segmentOrder: 1, sportType, workoutSteps: steps }] };
+}
+
 export async function POST(request: Request) {
   // Dedicated secret, never dashboard credentials or Garmin tokens. No public access.
   if (!authorized(request)) return fail("Unauthorized", 401);
@@ -94,7 +128,7 @@ export async function POST(request: Request) {
       return reply({ ok: confirmed, status: confirmed ? "scheduled" : "unverified_check_calendar", workoutId: id, date: args.date,
         scheduleId: isObj(result) ? result.workoutScheduleId ?? null : null }, confirmed ? 200 : 502);
     }
-    if (action === "create_endurance" || action === "create_strength") {
+    if (action === "create_endurance" || action === "create_strength" || action === "create_structured_run") {
       let payload: Obj;
       if (action === "create_endurance") {
         const { name, sport, warmupSeconds, easySeconds, cooldownSeconds, hrLow, hrHigh } = args;
@@ -102,6 +136,11 @@ export async function POST(request: Request) {
           !int(warmupSeconds, 60, 1800) || !int(easySeconds, 60, 14400) || !int(cooldownSeconds, 60, 1800) ||
           !int(hrLow, 60, 210) || !int(hrHigh, 60, 210) || hrLow >= hrHigh) return fail("Invalid endurance workout parameters");
         payload = runPayload(name.trim(), sport, warmupSeconds, easySeconds, cooldownSeconds, hrLow, hrHigh);
+      } else if (action === "create_structured_run") {
+        if (typeof args.name !== "string" || !args.name.trim() || args.name.length > 80) return fail("Invalid workout name");
+        const structured = structuredRunPayload(args.name.trim(), args.steps);
+        if (!structured) return fail("Invalid structured run: check step types, durations, targets and warmup/cooldown");
+        payload = structured;
       } else {
         if (typeof args.hevyRoutineId !== "string" || !/^[0-9a-f-]{36}$/i.test(args.hevyRoutineId)) return fail("Invalid Hevy routine ID");
         const routine = (await fetchHevyRoutines()).find(r => r.id === args.hevyRoutineId);

@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ post: vi.fn(), library: vi.fn() }));
 vi.mock("@/lib/garmin-upload", () => ({ getGarminClient: async () => ({ post: mocks.post }) }));
 vi.mock("@/lib/garmin-workout-library", () => ({ listGarminWorkouts: mocks.library }));
 vi.mock("@/lib/hevy-routines", () => ({ fetchHevyRoutines: vi.fn() }));
-vi.mock("@/lib/garmin-workout", () => ({ routineToGarminWorkout: vi.fn() }));
+vi.mock("hevy2garmin", () => ({ routineToGarminWorkout: vi.fn() }));
 import { POST } from "./route";
 const secret = "test-only-secret-01234567890123456789";
 const easy = { kind: "none" };

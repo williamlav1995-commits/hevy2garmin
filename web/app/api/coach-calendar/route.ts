@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { getGarminClient } from "@/lib/garmin-upload";
 import { listGarminWorkouts } from "@/lib/garmin-workout-library";
 import { fetchHevyRoutines } from "@/lib/hevy-routines";
-import { routineToGarminWorkout } from "@/lib/garmin-workout";
+import { routineToGarminWorkout } from "hevy2garmin";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
